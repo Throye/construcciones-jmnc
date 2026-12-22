@@ -1,0 +1,43 @@
+# Dependencias (pnpm / npm)
+node_modules/
+.pnpm-store/
+
+# Next.js / Builds / Salidas
+.next/
+out/
+build/
+dist/
+coverage/
+
+# TypeScript y cachés
+*.tsbuildinfo
+next-env.d.ts
+.eslintcache
+
+# Variables de entorno y secretos (¡CRÍTICO!)
+.env
+.env.*
+!.env.example
+
+# Vercel y Supabase local
+.vercel/
+.supabase/
+
+# Logs y depuración
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editores / IDEs
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# Sistema operativo (Windows / macOS / Linux)
+Thumbs.db
+Desktop.ini
+.DS_Store
