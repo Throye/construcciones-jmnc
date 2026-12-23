@@ -1,6 +1,6 @@
 # MAPA_PROYECTO.md — Construcciones JMNC
 
-**Estado actual:** `feature/header-y-hero` en progreso (Navbar claro, Hero a pantalla completa con `hero-obra.png` y franja de 3 pilares, `globals.css` con paleta JMNC y `layout.tsx` en `lang="es"`). Pendiente actualizar metadata de `layout.tsx`, menú móvil en `Navbar.tsx` y cerrar commit.  
+**Estado actual:** `feature/header-y-hero` finalizada (Navbar claro con menú móvil, Hero responsivo a pantalla completa con `hero-obra.png` y franja de 3 pilares, `globals.css` con paleta JMNC y `layout.tsx` en `lang="es"`). Siguiente paso: `feature/catalogo-servicios`.  
 **Última actualización:** 2026-12-23
 
 > **Regla:** No pegar bloques de código aquí. Solo rutas, responsabilidades y estado (`[Por crear]`, `[En progreso]`, `[Listo]`).
@@ -17,11 +17,11 @@ construcciones-jmnc/
 │   ├── app/
 │   │   ├── favicon.ico       # Ícono base del navegador [Listo]
 │   │   ├── globals.css       # Tailwind CSS 4 + paleta JMNC + scroll suave [Listo]
-│   │   ├── layout.tsx        # Layout raíz (lang="es", Geist / Geist Mono; falta metadata) [En progreso]
+│   │   ├── layout.tsx        # Layout raíz (lang="es", Geist / Geist Mono; falta metadata y Analytics) [En progreso]
 │   │   └── page.tsx          # Página principal (conecta Navbar y Hero) [Listo]
 │   └── components/
-│       ├── Hero.tsx          # Hero responsivo a pantalla completa + 3 pilares [Listo]
-│       └── Navbar.tsx        # Barra de navegación fija superior clara (pendiente menú móvil) [En progreso]
+│       ├── Hero.tsx          # Hero responsivo a pantalla completa + sello móvil/desktop + 3 pilares [Listo]
+│       └── Navbar.tsx        # Barra de navegación fija superior clara + menú móvil [Listo]
 ├── .gitignore                # Excluir .env*, node_modules/, .next/ [Listo]
 ├── AGENTS.md                 # Reglas, stack cerrado y convenciones [Listo]
 ├── eslint.config.mjs         # Configuración ESLint 10 + Next.js [Listo]
@@ -40,9 +40,9 @@ construcciones-jmnc/
 - `src/app/page.tsx` — Renderiza `<Navbar />` y `<Hero />` `[Listo]`
 
 ## 3. Secciones Públicas y Catálogo (UI)
-- **01 Navbar (`src/components/Navbar.tsx`):** Barra fija superior clara con logo, enlaces (*Servicios*, *Proyectos*, *Nosotros*, *Mi cuenta*) y botón *Mi cotización* con contador ámbar. **Pendiente:** menú hamburguesa móvil y conexión al estado real del carrito `[En progreso]`
-- **02 Hero Principal (`src/components/Hero.tsx`):** Imagen `hero-obra.png` responsiva con degradado lateral, titular *"Hacemos bien lo que imaginas."*, OGUC/SEC, CTAs, sello **JMNC** y franja blanca inferior de 3 pilares `[Listo]`
-- **03 Catálogo de Servicios:** Buscador, filtros por categoría y 5 tarjetas cotizables `[Por crear]`
+- **01 Navbar (`src/components/Navbar.tsx`):** Barra fija superior clara con logo, enlaces (*Servicios*, *Proyectos*, *Nosotros*, *Mi cuenta*), botón *Mi cotización* con contador ámbar y menú hamburguesa móvil. **Pendiente:** conectar contador al estado real del carrito `[Listo]`
+- **02 Hero Principal (`src/components/Hero.tsx`):** Imagen `hero-obra.png` responsiva a pantalla completa en móvil y escritorio, titular *"Hacemos bien lo que imaginas."*, OGUC/SEC, CTAs, sello **JMNC** (arriba derecha en móvil, abajo derecha en escritorio) y franja blanca de 3 pilares bajo el pliegue `[Listo]`
+- **03 Catálogo de Servicios:** Buscador, filtros por categoría y 5 tarjetas cotizables (Construcción, Domótica, Electricidad/Gasfitería, Muebles, Pisos/Terminaciones) `[En progreso]`
 - **04 Modal de Cotización:** Objetivo, medidas opcionales, casilla de visita, notas y máx. 4 fotos (5 MB c/u) `[Por crear]`
 - **05 Panel Lateral (*Mi cotización*):** Resumen, eliminar/vaciar, *"Continuar con mis datos"* `[Por crear]`
 - **06 Portafolio (fondo oscuro):** Galería de trabajos destacados `[Por crear]`
@@ -67,3 +67,4 @@ construcciones-jmnc/
 | 2026-12-22 | `feature/base-repo` | Repositorio | `README.md`, remoto `origin` | Actualización del nombre de GitHub a `construcciones-jmnc` |
 | 2026-12-22 | `feature/base-repo` | Base Next.js | `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `src/app/*`, `public/` | Inicialización de Next.js 16.5.3 con React 19, Tailwind CSS 4 y pnpm |
 | 2026-12-23 | `feature/header-y-hero` | UI / Header y Hero | `public/hero-obra.png`, `src/app/globals.css`, `src/app/layout.tsx`, `src/app/page.tsx`, `src/components/Navbar.tsx`, `src/components/Hero.tsx` | Paleta JMNC en `globals.css`, `lang="es"` en `layout.tsx`, Navbar claro y Hero responsivo con franja de 3 pilares |
+| 2026-12-23 | `feature/header-y-hero` | UI / Hero móvil | `src/components/Hero.tsx`, `memory-bank/MAPA_PROYECTO.md` | Ajuste del Hero en móvil a pantalla completa (pilares bajo el pliegue) y reubicación de sello y guía de scroll |

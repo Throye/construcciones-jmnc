@@ -3,10 +3,10 @@ import Image from "next/image";
 const PILARES = [
   {
     titulo: "De la idea a la obra",
-    subtitulo: "Te guiamos en cada etapa",
+    descripcion: "Te guiamos en cada etapa",
     icono: (
       <svg
-        className="h-5 w-5 shrink-0 text-jmnc-amber"
+        className="h-5 w-5 text-jmnc-amber"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -25,10 +25,10 @@ const PILARES = [
   },
   {
     titulo: "Trabajo responsable",
-    subtitulo: "Calidad y seguridad primero",
+    descripcion: "Calidad y seguridad primero",
     icono: (
       <svg
-        className="h-5 w-5 shrink-0 text-jmnc-amber"
+        className="h-5 w-5 text-jmnc-amber"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -44,10 +44,10 @@ const PILARES = [
   },
   {
     titulo: "Trato directo",
-    subtitulo: "Personas reales, respuestas claras",
+    descripcion: "Personas reales, respuestas claras",
     icono: (
       <svg
-        className="h-5 w-5 shrink-0 text-jmnc-amber"
+        className="h-5 w-5 text-jmnc-amber"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -64,9 +64,9 @@ const PILARES = [
 
 export function Hero() {
   return (
-    <section className="mt-16 flex min-h-[calc(100dvh-4rem)] w-full flex-col">
-      {/* Bloque superior: Foto a pantalla completa con contenido */}
-      <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-jmnc-dark text-white">
+    <section className="mt-16 flex w-full flex-col sm:min-h-[calc(100dvh-4rem)]">
+      {/* Bloque superior: foto a pantalla completa en móvil (empuja pilares abajo) */}
+      <div className="relative flex min-h-[calc(100dvh-4rem)] flex-col justify-between overflow-hidden bg-jmnc-dark text-white sm:min-h-0 sm:flex-1">
         <Image
           src="/hero-obra.png"
           alt="Obra de construcción y remodelación de Construcciones JMNC"
@@ -76,11 +76,25 @@ export function Hero() {
           className="object-cover object-center"
         />
 
-        {/* Degradado lateral */}
+        {/* Degradado lateral para legibilidad */}
         <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/35 to-transparent" />
 
+        {/* Sello JMNC (arriba derecha solo en móvil) */}
+        <div className="relative z-10 flex w-full justify-end px-5 pt-7 sm:hidden">
+          <div className="flex flex-col items-end text-right">
+            <span className="text-4xl font-extrabold leading-none tracking-tight text-jmnc-amber">
+              JMNC
+            </span>
+            <span className="mt-1.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.2em] text-white/90">
+              Construimos
+              <br />
+              contigo
+            </span>
+          </div>
+        </div>
+
         {/* Contenido principal */}
-        <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 py-12 sm:px-6 lg:px-8">
+        <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 py-8 sm:px-6 sm:py-12 lg:px-8">
           <div className="mb-4 flex items-center gap-3">
             <span className="h-[2px] w-7 bg-jmnc-amber" />
             <span className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-100">
@@ -137,18 +151,18 @@ export function Hero() {
           </p>
         </div>
 
-        {/* Sello inferior derecho y guía de scroll */}
-        <div className="relative z-10 mx-auto flex w-full max-w-7xl items-end justify-end px-4 pb-6 sm:px-6 lg:px-8">
-          <div className="flex flex-col items-end text-right">
-            <span className="text-4xl font-extrabold leading-none tracking-tight text-jmnc-amber sm:text-5xl">
+        {/* Pie del Hero: guía de scroll (izquierda en móvil) + sello en escritorio */}
+        <div className="relative z-10 mx-auto flex w-full max-w-7xl items-end justify-start px-5 pb-6 sm:justify-end sm:px-6 lg:px-8">
+          <div className="flex flex-col items-start sm:items-end sm:text-right">
+            <span className="hidden text-4xl font-extrabold leading-none tracking-tight text-jmnc-amber sm:block sm:text-5xl">
               JMNC
             </span>
-            <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/90">
+            <span className="mt-1 hidden text-[10px] font-semibold uppercase tracking-[0.2em] text-white/90 sm:block">
               Construimos contigo
             </span>
             <a
-              href="#servicios"
-              className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-200/90 transition hover:text-white"
+              href="#pilares"
+              className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-200/90 transition hover:text-white sm:mt-3"
             >
               <span>Desliza para explorar</span>
               <span className="text-jmnc-amber" aria-hidden="true">
@@ -159,20 +173,25 @@ export function Hero() {
         </div>
       </div>
 
-      {/* Franja blanca inferior de 3 pilares */}
-      <div className="w-full border-b border-zinc-200 bg-jmnc-white">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 divide-y divide-zinc-200 px-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-6 lg:px-8">
+      {/* Franja blanca inferior de 3 pilares (visible al hacer scroll en móvil) */}
+      <div
+        id="pilares"
+        className="w-full border-b border-zinc-200 bg-jmnc-white"
+      >
+        <div className="mx-auto grid max-w-7xl grid-cols-1 divide-y divide-zinc-200 px-5 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-6 lg:px-8">
           {PILARES.map((pilar) => (
             <div
               key={pilar.titulo}
               className="flex items-center gap-3.5 py-5 sm:justify-center sm:px-6"
             >
-              {pilar.icono}
+              <div className="shrink-0">{pilar.icono}</div>
               <div className="flex flex-col">
                 <span className="text-sm font-semibold text-jmnc-dark">
                   {pilar.titulo}
                 </span>
-                <span className="text-xs text-zinc-500">{pilar.subtitulo}</span>
+                <span className="text-xs text-zinc-500">
+                  {pilar.descripcion}
+                </span>
               </div>
             </div>
           ))}
