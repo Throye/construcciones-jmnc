@@ -1,6 +1,6 @@
 # MAPA_PROYECTO.md — Construcciones JMNC
 
-**Estado actual:** `feature/header-y-hero` finalizada (Navbar claro con menú móvil, Hero responsivo a pantalla completa con `hero-obra.png` y franja de 3 pilares, `globals.css` con paleta JMNC y `layout.tsx` en `lang="es"`). Siguiente paso: `feature/catalogo-servicios`.  
+**Estado actual:** `develop` al día con `feature/header-y-hero` y metadata de `layout.tsx` integrada (Navbar claro con menú móvil, Hero responsivo a pantalla completa con `hero-obra.png` y franja de 3 pilares, `globals.css` con paleta JMNC, `layout.tsx` con `lang="es"` y metadata JMNC). Siguiente paso: `feature/catalogo-servicios`.  
 **Última actualización:** 2026-12-23
 
 > **Regla:** No pegar bloques de código aquí. Solo rutas, responsabilidades y estado (`[Por crear]`, `[En progreso]`, `[Listo]`).
@@ -17,7 +17,7 @@ construcciones-jmnc/
 │   ├── app/
 │   │   ├── favicon.ico       # Ícono base del navegador [Listo]
 │   │   ├── globals.css       # Tailwind CSS 4 + paleta JMNC + scroll suave [Listo]
-│   │   ├── layout.tsx        # Layout raíz (lang="es", Geist / Geist Mono; falta metadata y Analytics) [En progreso]
+│   │   ├── layout.tsx        # Layout raíz (lang="es", Geist / Geist Mono, metadata JMNC) [Listo]
 │   │   └── page.tsx          # Página principal (conecta Navbar y Hero) [Listo]
 │   └── components/
 │       ├── Hero.tsx          # Hero responsivo a pantalla completa + sello móvil/desktop + 3 pilares [Listo]
@@ -35,7 +35,7 @@ construcciones-jmnc/
 ```
 
 ## 2. Identidad y Estilos Globales
-- `src/app/layout.tsx` — `lang="es"` y fuentes Geist / Geist Mono cargadas. **Pendiente:** reemplazar metadata por defecto (`"Create Next App"`) y agregar Vercel Analytics `[En progreso]`
+- `src/app/layout.tsx` — `lang="es"`, fuentes Geist / Geist Mono y metadata de Construcciones JMNC (`title` con template y `description`) configuradas `[Listo]` *(Nota: Vercel Analytics se agregará al desplegar en Vercel)*
 - `src/app/globals.css` — Tailwind CSS 4, tokens de paleta JMNC (`#FFFFFF`, `#F4F4F5`, `#121212`, `#27272A`, `#D97706`), alias semánticos y `scroll-behavior: smooth` `[Listo]`
 - `src/app/page.tsx` — Renderiza `<Navbar />` y `<Hero />` `[Listo]`
 
@@ -68,3 +68,4 @@ construcciones-jmnc/
 | 2026-12-22 | `feature/base-repo` | Base Next.js | `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `src/app/*`, `public/` | Inicialización de Next.js 16.5.3 con React 19, Tailwind CSS 4 y pnpm |
 | 2026-12-23 | `feature/header-y-hero` | UI / Header y Hero | `public/hero-obra.png`, `src/app/globals.css`, `src/app/layout.tsx`, `src/app/page.tsx`, `src/components/Navbar.tsx`, `src/components/Hero.tsx` | Paleta JMNC en `globals.css`, `lang="es"` en `layout.tsx`, Navbar claro y Hero responsivo con franja de 3 pilares |
 | 2026-12-23 | `feature/header-y-hero` | UI / Hero móvil | `src/components/Hero.tsx`, `memory-bank/MAPA_PROYECTO.md` | Ajuste del Hero en móvil a pantalla completa (pilares bajo el pliegue) y reubicación de sello y guía de scroll |
+| 2026-12-23 | `develop` | Layout / Metadata | `src/app/layout.tsx`, `memory-bank/MAPA_PROYECTO.md` | Actualización de metadata (`title` con template y `description` de JMNC); sección 2 lista |
