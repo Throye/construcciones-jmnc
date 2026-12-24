@@ -30,7 +30,7 @@ function ServiceCard({
           src={service.image}
           alt={service.imageAlt}
           fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          sizes="(max-width: 768px) 84vw, (max-width: 1024px) 46vw, 33vw"
           className="object-cover object-center transition duration-500 group-hover:scale-105"
         />
 
@@ -140,7 +140,7 @@ export function ServicesCatalog({ onAddToQuote }: ServicesCatalogProps) {
   return (
     <section
       id="servicios"
-      className="scroll-mt-16 bg-jmnc-white py-4 sm:py-4 lg:pt-4 lg:pb-12"
+      className="scroll-mt-16 bg-jmnc-white py-18 sm:py-8 lg:pt-4 lg:pb-12"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Cabecera de sección */}
@@ -217,21 +217,48 @@ export function ServicesCatalog({ onAddToQuote }: ServicesCatalogProps) {
           </div>
         </div>
 
-        {/* Grilla 2 + 3 (vista Todos en escritorio) */}
-        {isAllBentoLayout ? (
-          <div className="mt-8 space-y-10 lg:mt-10">
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-              {filteredServices.slice(0, 2).map((service) => (
-                <ServiceCard
-                  key={service.id}
-                  service={service}
-                  onAddToQuote={onAddToQuote}
-                />
-              ))}
+        {/* Móvil y tablet: carrusel horizontal con snap */}
+        <div
+          className="-mx-4 mt-8 flex snap-x snap-mandatory scroll-pl-6 gap-5 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden md:[scrollbar-width:auto] md:[-ms-overflow-style:auto] md:[&::-webkit-scrollbar]:block md:[&::-webkit-scrollbar]:h-2 md:[&::-webkit-scrollbar-thumb]:rounded-full md:[&::-webkit-scrollbar-thumb]:bg-zinc-300 md:[&::-webkit-scrollbar-track]:bg-zinc-100 sm:-mx-6 sm:px-6 lg:hidden"
+          aria-label="Carrusel de servicios"
+        >
+          {filteredServices.map((service) => (
+            <div
+              key={service.id}
+              className="w-[84%] shrink-0 snap-start sm:w-[68%] md:w-[46%]"
+            >
+              <ServiceCard service={service} onAddToQuote={onAddToQuote} />
             </div>
+          ))}
+        </div>
 
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-              {filteredServices.slice(2, 5).map((service) => (
+        {/* Escritorio: grilla 2 + 3 (Todos) o 3 columnas (filtrado) */}
+        <div className="hidden lg:block">
+          {isAllBentoLayout ? (
+            <div className="mt-10 space-y-10">
+              <div className="grid grid-cols-2 gap-8">
+                {filteredServices.slice(0, 2).map((service) => (
+                  <ServiceCard
+                    key={service.id}
+                    service={service}
+                    onAddToQuote={onAddToQuote}
+                  />
+                ))}
+              </div>
+
+              <div className="grid grid-cols-3 gap-8">
+                {filteredServices.slice(2, 5).map((service) => (
+                  <ServiceCard
+                    key={service.id}
+                    service={service}
+                    onAddToQuote={onAddToQuote}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="mt-10 grid grid-cols-3 gap-8">
+              {filteredServices.map((service) => (
                 <ServiceCard
                   key={service.id}
                   service={service}
@@ -239,18 +266,8 @@ export function ServicesCatalog({ onAddToQuote }: ServicesCatalogProps) {
                 />
               ))}
             </div>
-          </div>
-        ) : (
-          <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-2 lg:mt-10 lg:grid-cols-3">
-            {filteredServices.map((service) => (
-              <ServiceCard
-                key={service.id}
-                service={service}
-                onAddToQuote={onAddToQuote}
-              />
-            ))}
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </section>
   );
