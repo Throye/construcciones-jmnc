@@ -9,6 +9,8 @@ import {
   type ServiceItem,
 } from "@/data/services";
 
+type FilterableCategory = Exclude<ServiceCategory, "Todos">;
+
 interface ServicesCatalogProps {
   onAddToQuote?: (service: ServiceItem) => void;
 }
@@ -93,35 +95,46 @@ function ServiceCard({
 }
 
 export function ServicesCatalog({ onAddToQuote }: ServicesCatalogProps) {
-  const [selectedCategory, setSelectedCategory] =
-    useState<ServiceCategory>("Todos");
+  const [selectedCategories, setSelectedCategories] = useState<
+    FilterableCategory[]
+  >([]);
   const [selectedServiceId, setSelectedServiceId] = useState<string>("");
 
   const filteredServices = useMemo(() => {
     if (selectedServiceId) {
       return SERVICES.filter((s) => s.id === selectedServiceId);
     }
-    if (selectedCategory === "Todos") {
+    if (selectedCategories.length === 0) {
       return SERVICES;
     }
-    return SERVICES.filter((s) => s.category === selectedCategory);
-  }, [selectedCategory, selectedServiceId]);
+    return SERVICES.filter((s) => selectedCategories.includes(s.category));
+  }, [selectedCategories, selectedServiceId]);
 
   const handleCategoryClick = (category: ServiceCategory) => {
-    setSelectedCategory(category);
     setSelectedServiceId("");
+
+    if (category === "Todos") {
+      setSelectedCategories([]);
+      return;
+    }
+
+    setSelectedCategories((prev) =>
+      prev.includes(category)
+        ? prev.filter((item) => item !== category)
+        : [...prev, category],
+    );
   };
 
   const handleSelectChange = (value: string) => {
     setSelectedServiceId(value);
     if (value) {
-      setSelectedCategory("Todos");
+      setSelectedCategories([]);
     }
   };
 
   const isAllBentoLayout =
     !selectedServiceId &&
-    selectedCategory === "Todos" &&
+    selectedCategories.length === 0 &&
     filteredServices.length === 5;
 
   return (
@@ -152,9 +165,9 @@ export function ServicesCatalog({ onAddToQuote }: ServicesCatalogProps) {
           </p>
         </div>
 
-        {/* Selector y filtros */}
-        <div className="mt-10 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="w-full md:w-72">
+        {/* Selector (solo escritorio) y filtros (scroll horizontal en móvil/tablet) */}
+        <div className="mt-8 flex flex-col gap-4 lg:mt-10 lg:flex-row lg:items-center lg:justify-between">
+          <div className="hidden lg:block lg:w-72">
             <label htmlFor="service-quick-select" className="sr-only">
               ¿Qué necesitas hacer?
             </label>
@@ -174,21 +187,24 @@ export function ServicesCatalog({ onAddToQuote }: ServicesCatalogProps) {
           </div>
 
           <div
-            className="flex flex-wrap items-center gap-2"
-            role="tablist"
+            className="-mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:pb-0"
+            role="group"
             aria-label="Filtrar servicios por categoría"
           >
             {SERVICE_CATEGORIES.map((category) => {
               const isActive =
-                !selectedServiceId && selectedCategory === category;
+                !selectedServiceId &&
+                (category === "Todos"
+                  ? selectedCategories.length === 0
+                  : selectedCategories.includes(category));
+
               return (
                 <button
                   key={category}
                   type="button"
-                  role="tab"
-                  aria-selected={isActive}
+                  aria-pressed={isActive}
                   onClick={() => handleCategoryClick(category)}
-                  className={`rounded-sm border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                  className={`shrink-0 whitespace-nowrap rounded-sm border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
                     isActive
                       ? "border-jmnc-dark bg-jmnc-dark text-white"
                       : "border-zinc-200 bg-jmnc-white text-zinc-700 hover:border-zinc-400 hover:text-jmnc-dark"
@@ -203,7 +219,7 @@ export function ServicesCatalog({ onAddToQuote }: ServicesCatalogProps) {
 
         {/* Grilla 2 + 3 (vista Todos en escritorio) */}
         {isAllBentoLayout ? (
-          <div className="mt-10 space-y-10">
+          <div className="mt-8 space-y-10 lg:mt-10">
             <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
               {filteredServices.slice(0, 2).map((service) => (
                 <ServiceCard
@@ -225,7 +241,7 @@ export function ServicesCatalog({ onAddToQuote }: ServicesCatalogProps) {
             </div>
           </div>
         ) : (
-          <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-2 lg:mt-10 lg:grid-cols-3">
             {filteredServices.map((service) => (
               <ServiceCard
                 key={service.id}
