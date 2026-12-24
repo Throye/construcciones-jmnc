@@ -161,7 +161,7 @@ export function Hero() {
               Construimos contigo
             </span>
             <a
-              href="#pilares"
+              href="#servicios"
               className="inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-200/90 transition hover:text-white sm:mt-3"
             >
               <span>Desliza para explorar</span>
