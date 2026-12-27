@@ -51,7 +51,7 @@ export function Navbar() {
         </Link>
 
         {/* Enlaces escritorio */}
-        <nav className="hidden items-center gap-7 text-sm font-medium text-jmnc-dark md:flex">
+        <nav className="hidden items-center gap-7 text-sm font-medium text-jmnc-dark md:ml-auto md:mr-8 md:flex">
           {ENLACES.map((enlace) => (
             <a
               key={enlace.href}
