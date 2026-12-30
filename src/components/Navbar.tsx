@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useQuote } from "@/components/QuoteProvider";
 
 const ENLACES = [
   { href: "#servicios", label: "Servicios" },
@@ -11,6 +12,7 @@ const ENLACES = [
 
 export function Navbar() {
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const { itemCount, openDrawer } = useQuote();
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-zinc-200 bg-jmnc-white">
@@ -85,11 +87,13 @@ export function Navbar() {
         {/* Botón Mi cotización (escritorio) */}
         <button
           type="button"
+          onClick={openDrawer}
+          aria-label={`Abrir mi cotización (${itemCount} servicios)`}
           className="hidden items-center gap-2.5 rounded-md bg-jmnc-light px-4 py-2 text-sm font-medium text-jmnc-dark transition hover:bg-zinc-200 md:inline-flex"
         >
           <span>Mi cotización</span>
           <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-jmnc-amber px-1.5 text-xs font-bold text-white">
-            0
+            {itemCount}
           </span>
         </button>
 
@@ -172,12 +176,16 @@ export function Navbar() {
 
           <button
             type="button"
-            onClick={() => setMenuAbierto(false)}
+            onClick={() => {
+              setMenuAbierto(false);
+              openDrawer();
+            }}
+            aria-label={`Abrir mi cotización (${itemCount} servicios)`}
             className="mt-3 flex w-full items-center justify-center gap-2.5 rounded-md bg-jmnc-light px-4 py-2.5 text-sm font-medium text-jmnc-dark transition hover:bg-zinc-200"
           >
             <span>Mi cotización</span>
             <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-jmnc-amber px-1.5 text-xs font-bold text-white">
-              0
+              {itemCount}
             </span>
           </button>
         </div>
