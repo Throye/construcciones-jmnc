@@ -5,10 +5,43 @@ import Image from "next/image";
 import { PROJECTS, type ProjectItem } from "@/data/projects";
 
 const DRAG_THRESHOLD_PX = 6;
+const SETTLE_DEBOUNCE_MS = 160;
+const RESIZE_DEBOUNCE_MS = 150;
+
+const TOTAL_PROJECTS = PROJECTS.length;
+const IS_LOOPING = TOTAL_PROJECTS >= 2;
 // Parte en la tarjeta central (03 cuando hay 5) para mostrar vecinas en ambos lados.
 // Si prefieres partir en la 01, cambia esta constante a 0.
-const INITIAL_INDEX =
-  PROJECTS.length >= 3 ? Math.floor(PROJECTS.length / 2) : 0;
+const INITIAL_REAL_INDEX =
+  TOTAL_PROJECTS >= 3 ? Math.floor(TOTAL_PROJECTS / 2) : 0;
+const INITIAL_SLOT = IS_LOOPING
+  ? TOTAL_PROJECTS + INITIAL_REAL_INDEX
+  : INITIAL_REAL_INDEX;
+
+interface CarouselSlide {
+  slotIndex: number;
+  copyIndex: number;
+  realIndex: number;
+  project: ProjectItem;
+  isClone: boolean;
+}
+
+const CAROUSEL_SLIDES: CarouselSlide[] = (IS_LOOPING ? [0, 1, 2] : [1]).flatMap(
+  (copyIndex) =>
+    PROJECTS.map((project, realIndex) => ({
+      slotIndex: IS_LOOPING
+        ? copyIndex * TOTAL_PROJECTS + realIndex
+        : realIndex,
+      copyIndex,
+      realIndex,
+      project,
+      isClone: copyIndex !== 1,
+    })),
+);
+
+function toRealIndex(slotIndex: number): number {
+  return ((slotIndex % TOTAL_PROJECTS) + TOTAL_PROJECTS) % TOTAL_PROJECTS;
+}
 
 interface DragState {
   pointerId: number;
@@ -17,9 +50,17 @@ interface DragState {
   moved: boolean;
 }
 
-function ProjectMedia({ project }: { project: ProjectItem }) {
-  const [hasError, setHasError] = useState(false);
-
+function ProjectMedia({
+  project,
+  hasError,
+  isClone,
+  onError,
+}: {
+  project: ProjectItem;
+  hasError: boolean;
+  isClone: boolean;
+  onError: (projectId: string) => void;
+}) {
   if (hasError) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center bg-jmnc-steel px-6 text-center">
@@ -51,11 +92,11 @@ function ProjectMedia({ project }: { project: ProjectItem }) {
   return (
     <Image
       src={project.image}
-      alt={project.imageAlt}
+      alt={isClone ? "" : project.imageAlt}
       fill
       draggable={false}
       sizes="(max-width: 639px) 76vw, (max-width: 1023px) 60vw, 720px"
-      onError={() => setHasError(true)}
+      onError={() => onError(project.id)}
       className="object-cover object-center transition duration-500 motion-reduce:transition-none group-hover:scale-[1.03]"
     />
   );
@@ -65,25 +106,62 @@ export function PortfolioSection() {
   const trackRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
   const dragStateRef = useRef<DragState | null>(null);
+  const activeSlotRef = useRef(INITIAL_SLOT);
+  const isInteractingRef = useRef(false);
+  const isNormalizingRef = useRef(false);
   const suppressClickRef = useRef(false);
-  const rafRef = useRef<number | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
+  const normalizeRafRef = useRef<number | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
   const clickTimerRef = useRef<number | null>(null);
-  const didInitScrollRef = useRef(false);
+  const resizeTimerRef = useRef<number | null>(null);
 
-  const [activeIndex, setActiveIndex] = useState(INITIAL_INDEX);
+  const [activeIndex, setActiveIndex] = useState(INITIAL_REAL_INDEX);
   const [isDragging, setIsDragging] = useState(false);
+  const [failedIds, setFailedIds] = useState<Set<string>>(() => new Set());
 
-  const findClosestIndex = useCallback(() => {
+  const handleImageError = useCallback((projectId: string) => {
+    setFailedIds((prev) => {
+      if (prev.has(projectId)) return prev;
+      const next = new Set(prev);
+      next.add(projectId);
+      return next;
+    });
+  }, []);
+
+  const getPeriodPx = useCallback(() => {
+    if (!IS_LOOPING) return 0;
+    const first = slideRefs.current[0];
+    const secondSetFirst = slideRefs.current[TOTAL_PROJECTS];
+    if (!first || !secondSetFirst) return 0;
+    return secondSetFirst.offsetLeft - first.offsetLeft;
+  }, []);
+
+  const getSlotCenterScrollLeft = useCallback((slotIndex: number) => {
     const track = trackRef.current;
-    if (!track) return INITIAL_INDEX;
+    const slide = slideRefs.current[slotIndex];
+    if (!track || !slide) return 0;
+
+    const trackRect = track.getBoundingClientRect();
+    const slideRect = slide.getBoundingClientRect();
+    return (
+      track.scrollLeft +
+      (slideRect.left + slideRect.width / 2) -
+      (trackRect.left + trackRect.width / 2)
+    );
+  }, []);
+
+  const findClosestSlotIndex = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return INITIAL_SLOT;
 
     const trackRect = track.getBoundingClientRect();
     const trackCenter = trackRect.left + trackRect.width / 2;
 
-    let closest = 0;
+    let closest = activeSlotRef.current;
     let minDistance = Number.POSITIVE_INFINITY;
 
-    slideRefs.current.forEach((slide, index) => {
+    slideRefs.current.forEach((slide, slotIndex) => {
       if (!slide) return;
       const rect = slide.getBoundingClientRect();
       const slideCenter = rect.left + rect.width / 2;
@@ -91,66 +169,260 @@ export function PortfolioSection() {
 
       if (distance < minDistance) {
         minDistance = distance;
-        closest = index;
+        closest = slotIndex;
       }
     });
 
     return closest;
   }, []);
 
-  const scrollToIndex = useCallback(
-    (index: number, behavior: ScrollBehavior = "smooth") => {
+  // Salto instantáneo sin interferencia de scroll-snap
+  const jumpScrollToLeft = useCallback(
+    (nextLeft: number, afterFrame?: () => void) => {
       const track = trackRef.current;
-      const slide = slideRefs.current[index];
-      if (!track || !slide) return;
+      if (!track) return;
 
-      const trackRect = track.getBoundingClientRect();
-      const slideRect = slide.getBoundingClientRect();
-      const delta =
-        slideRect.left +
-        slideRect.width / 2 -
-        (trackRect.left + trackRect.width / 2);
+      isNormalizingRef.current = true;
+      track.style.scrollSnapType = "none";
+      track.scrollLeft = nextLeft;
+      track.getBoundingClientRect();
 
-      if (behavior === "auto") {
-        track.scrollLeft = track.scrollLeft + delta;
-      } else {
-        track.scrollTo({
-          left: track.scrollLeft + delta,
-          behavior: "smooth",
-        });
+      if (normalizeRafRef.current !== null) {
+        window.cancelAnimationFrame(normalizeRafRef.current);
       }
 
-      setActiveIndex(index);
+      normalizeRafRef.current = window.requestAnimationFrame(() => {
+        if (trackRef.current) {
+          trackRef.current.style.scrollSnapType = "";
+        }
+        isNormalizingRef.current = false;
+        normalizeRafRef.current = null;
+        afterFrame?.();
+      });
     },
     [],
   );
 
-  // Posiciona el carrusel en el proyecto inicial al montar (sin animación brusca)
-  useEffect(() => {
-    if (didInitScrollRef.current) return;
-    didInitScrollRef.current = true;
-    scrollToIndex(INITIAL_INDEX, "auto");
-  }, [scrollToIndex]);
+  const scrollToSlot = useCallback(
+    (slotIndex: number, behavior: ScrollBehavior = "smooth") => {
+      const track = trackRef.current;
+      if (!track) return;
 
-  // Limpieza de frame y temporizador al desmontar
+      const targetLeft = getSlotCenterScrollLeft(slotIndex);
+      activeSlotRef.current = slotIndex;
+      setActiveIndex(toRealIndex(slotIndex));
+
+      if (behavior === "auto") {
+        jumpScrollToLeft(targetLeft);
+      } else {
+        track.scrollTo({
+          left: targetLeft,
+          behavior: "smooth",
+        });
+      }
+    },
+    [getSlotCenterScrollLeft, jumpScrollToLeft],
+  );
+
+  // Si el usuario quedó sobre una copia lateral, reubica silenciosamente al centro
+  const normalizePosition = useCallback(() => {
+    if (!IS_LOOPING || isInteractingRef.current || isNormalizingRef.current) {
+      return;
+    }
+
+    const track = trackRef.current;
+    if (!track) return;
+
+    const closestSlot = findClosestSlotIndex();
+    activeSlotRef.current = closestSlot;
+
+    if (closestSlot >= TOTAL_PROJECTS && closestSlot < TOTAL_PROJECTS * 2) {
+      return;
+    }
+
+    const normalizedSlot = TOTAL_PROJECTS + toRealIndex(closestSlot);
+    const shiftPx =
+      getSlotCenterScrollLeft(normalizedSlot) -
+      getSlotCenterScrollLeft(closestSlot);
+
+    activeSlotRef.current = normalizedSlot;
+    jumpScrollToLeft(track.scrollLeft + shiftPx);
+  }, [findClosestSlotIndex, getSlotCenterScrollLeft, jumpScrollToLeft]);
+
+  const scheduleSettle = useCallback(
+    (delayMs: number = SETTLE_DEBOUNCE_MS) => {
+      if (settleTimerRef.current !== null) {
+        window.clearTimeout(settleTimerRef.current);
+      }
+      settleTimerRef.current = window.setTimeout(() => {
+        settleTimerRef.current = null;
+        normalizePosition();
+      }, delayMs);
+    },
+    [normalizePosition],
+  );
+
+  // Posiciona el carrusel en la copia central al montar
+  useEffect(() => {
+    if (TOTAL_PROJECTS === 0) return;
+    jumpScrollToLeft(getSlotCenterScrollLeft(INITIAL_SLOT));
+    activeSlotRef.current = INITIAL_SLOT;
+  }, [getSlotCenterScrollLeft, jumpScrollToLeft]);
+
+  // Escucha scrollend (cuando está disponible) y reajusta centrado al redimensionar
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+
+    const handleScrollEnd = () => {
+      if (isInteractingRef.current || isNormalizingRef.current) return;
+      if (settleTimerRef.current !== null) {
+        window.clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = null;
+      }
+      normalizePosition();
+    };
+
+    const handleResize = () => {
+      if (resizeTimerRef.current !== null) {
+        window.clearTimeout(resizeTimerRef.current);
+      }
+      resizeTimerRef.current = window.setTimeout(() => {
+        resizeTimerRef.current = null;
+        if (isInteractingRef.current || isNormalizingRef.current) return;
+        const targetSlot = IS_LOOPING
+          ? TOTAL_PROJECTS + toRealIndex(activeSlotRef.current)
+          : activeSlotRef.current;
+        activeSlotRef.current = targetSlot;
+        jumpScrollToLeft(getSlotCenterScrollLeft(targetSlot));
+      }, RESIZE_DEBOUNCE_MS);
+    };
+
+    track.addEventListener("scrollend", handleScrollEnd);
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      track.removeEventListener("scrollend", handleScrollEnd);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [getSlotCenterScrollLeft, jumpScrollToLeft, normalizePosition]);
+
+  // Limpieza de frames y temporizadores al desmontar
   useEffect(() => {
     return () => {
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current);
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+      }
+      if (normalizeRafRef.current !== null) {
+        window.cancelAnimationFrame(normalizeRafRef.current);
+      }
+      if (settleTimerRef.current !== null) {
+        window.clearTimeout(settleTimerRef.current);
       }
       if (clickTimerRef.current !== null) {
         window.clearTimeout(clickTimerRef.current);
       }
+      if (resizeTimerRef.current !== null) {
+        window.clearTimeout(resizeTimerRef.current);
+      }
     };
   }, []);
 
+  if (TOTAL_PROJECTS === 0) return null;
+
+  const stepBy = (direction: -1 | 1) => {
+    if (!IS_LOOPING) return;
+    const track = trackRef.current;
+    if (!track) return;
+
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+
+    const currentSlot = findClosestSlotIndex();
+    const isOutsideMiddle =
+      currentSlot < TOTAL_PROJECTS || currentSlot >= TOTAL_PROJECTS * 2;
+    const nextCandidate = currentSlot + direction;
+    const hitsEdge =
+      nextCandidate < 1 || nextCandidate > CAROUSEL_SLIDES.length - 2;
+
+    if (isOutsideMiddle || hitsEdge) {
+      const normalizedSlot = TOTAL_PROJECTS + toRealIndex(currentSlot);
+      const shiftPx =
+        getSlotCenterScrollLeft(normalizedSlot) -
+        getSlotCenterScrollLeft(currentSlot);
+      const targetSlot = normalizedSlot + direction;
+
+      activeSlotRef.current = normalizedSlot;
+      jumpScrollToLeft(track.scrollLeft + shiftPx, () => {
+        scrollToSlot(targetSlot, "smooth");
+        scheduleSettle(450);
+      });
+      return;
+    }
+
+    scrollToSlot(nextCandidate, "smooth");
+    scheduleSettle(450);
+  };
+
+  const handleDotClick = (targetRealIndex: number) => {
+    if (!IS_LOOPING) {
+      scrollToSlot(targetRealIndex, "smooth");
+      return;
+    }
+
+    const currentSlot = findClosestSlotIndex();
+    const candidates = [
+      targetRealIndex,
+      TOTAL_PROJECTS + targetRealIndex,
+      TOTAL_PROJECTS * 2 + targetRealIndex,
+    ];
+
+    let bestSlot = candidates[1];
+    let minDistance = Math.abs(bestSlot - currentSlot);
+
+    for (const candidate of candidates) {
+      const distance = Math.abs(candidate - currentSlot);
+      if (distance < minDistance) {
+        minDistance = distance;
+        bestSlot = candidate;
+      }
+    }
+
+    scrollToSlot(bestSlot, "smooth");
+    scheduleSettle(500);
+  };
+
   const handleScroll = () => {
-    if (rafRef.current !== null) return;
-    rafRef.current = window.requestAnimationFrame(() => {
-      const closest = findClosestIndex();
-      setActiveIndex((prev) => (prev === closest ? prev : closest));
-      rafRef.current = null;
-    });
+    if (isNormalizingRef.current) return;
+
+    if (scrollRafRef.current === null) {
+      scrollRafRef.current = window.requestAnimationFrame(() => {
+        const closestSlot = findClosestSlotIndex();
+        activeSlotRef.current = closestSlot;
+        const real = toRealIndex(closestSlot);
+        setActiveIndex((prev) => (prev === real ? prev : real));
+        scrollRafRef.current = null;
+      });
+    }
+
+    if (!isInteractingRef.current) {
+      scheduleSettle();
+    }
+  };
+
+  const handleTouchStart = () => {
+    isInteractingRef.current = true;
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+  };
+
+  const handleTouchEnd = () => {
+    isInteractingRef.current = false;
+    scheduleSettle(180);
   };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -159,6 +431,12 @@ export function PortfolioSection() {
 
     const track = trackRef.current;
     if (!track) return;
+
+    isInteractingRef.current = true;
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
 
     dragStateRef.current = {
       pointerId: event.pointerId,
@@ -184,7 +462,24 @@ export function PortfolioSection() {
     }
 
     if (state.moved) {
-      track.scrollLeft = state.startScrollLeft - dx;
+      const periodPx = getPeriodPx();
+      let nextScrollLeft = state.startScrollLeft - dx;
+
+      // Envoltura en tiempo real si el usuario arrastra hasta cerca del borde físico
+      if (IS_LOOPING && periodPx > 0) {
+        const maxScroll = track.scrollWidth - track.clientWidth;
+        const edgeMargin = periodPx * 0.35;
+
+        if (nextScrollLeft < edgeMargin) {
+          nextScrollLeft += periodPx;
+          state.startScrollLeft += periodPx;
+        } else if (nextScrollLeft > maxScroll - edgeMargin) {
+          nextScrollLeft -= periodPx;
+          state.startScrollLeft -= periodPx;
+        }
+      }
+
+      track.scrollLeft = nextScrollLeft;
     }
   };
 
@@ -203,6 +498,7 @@ export function PortfolioSection() {
 
     const wasMoved = state.moved;
     dragStateRef.current = null;
+    isInteractingRef.current = false;
     setIsDragging(false);
 
     if (wasMoved) {
@@ -214,28 +510,32 @@ export function PortfolioSection() {
         suppressClickRef.current = false;
       }, 0);
 
-      const closest = findClosestIndex();
-      scrollToIndex(closest, "smooth");
+      const closestSlot = findClosestSlotIndex();
+      scrollToSlot(closestSlot, "smooth");
+      scheduleSettle(450);
+    } else {
+      scheduleSettle();
     }
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowLeft") {
       event.preventDefault();
-      scrollToIndex(Math.max(0, activeIndex - 1));
+      stepBy(-1);
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
-      scrollToIndex(Math.min(PROJECTS.length - 1, activeIndex + 1));
+      stepBy(1);
     }
   };
 
-  const handleSideCardClick = (index: number) => {
+  const handleSideCardClick = (slotIndex: number) => {
     if (suppressClickRef.current) return;
-    scrollToIndex(index, "smooth");
+    scrollToSlot(slotIndex, "smooth");
+    scheduleSettle(450);
   };
 
   const currentNumber = String(activeIndex + 1).padStart(2, "0");
-  const totalNumber = String(PROJECTS.length).padStart(2, "0");
+  const totalNumber = String(TOTAL_PROJECTS).padStart(2, "0");
 
   return (
     <section
@@ -271,8 +571,8 @@ export function PortfolioSection() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => scrollToIndex(Math.max(0, activeIndex - 1))}
-                  disabled={activeIndex === 0}
+                  onClick={() => stepBy(-1)}
+                  disabled={!IS_LOOPING}
                   aria-label="Proyecto anterior"
                   className="flex h-9 w-9 items-center justify-center rounded-sm border border-zinc-700 bg-jmnc-steel/60 text-white transition hover:border-jmnc-amber hover:text-jmnc-amber disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-zinc-700 disabled:hover:text-white"
                 >
@@ -291,12 +591,8 @@ export function PortfolioSection() {
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    scrollToIndex(
-                      Math.min(PROJECTS.length - 1, activeIndex + 1),
-                    )
-                  }
-                  disabled={activeIndex === PROJECTS.length - 1}
+                  onClick={() => stepBy(1)}
+                  disabled={!IS_LOOPING}
                   aria-label="Siguiente proyecto"
                   className="flex h-9 w-9 items-center justify-center rounded-sm border border-zinc-700 bg-jmnc-steel/60 text-white transition hover:border-jmnc-amber hover:text-jmnc-amber disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-zinc-700 disabled:hover:text-white"
                 >
@@ -319,7 +615,7 @@ export function PortfolioSection() {
         </div>
       </div>
 
-      {/* Carrusel centrado a ancho completo (permite que se asomen las tarjetas vecinas) */}
+      {/* Carrusel infinito centrado */}
       <div
         role="region"
         aria-roledescription="carrusel"
@@ -331,30 +627,36 @@ export function PortfolioSection() {
         <div
           ref={trackRef}
           onScroll={handleScroll}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchEnd}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={finishMouseDrag}
           onPointerCancel={finishMouseDrag}
           onDragStart={(event) => event.preventDefault()}
-          className={`flex w-full select-none items-center gap-3 overflow-x-auto px-[calc(50%-var(--card-w)/2)] py-4 [scrollbar-width:none] [-ms-overflow-style:none] [--card-w:76vw] sm:gap-6 sm:py-6 sm:[--card-w:60vw] lg:gap-8 lg:[--card-w:min(54vw,720px)] [&::-webkit-scrollbar]:hidden ${
+          className={`relative flex w-full select-none items-center gap-3 overflow-x-auto px-[calc(50%-var(--card-w)/2)] py-4 [scrollbar-width:none] [-ms-overflow-style:none] [--card-w:76vw] sm:gap-6 sm:py-6 sm:[--card-w:60vw] lg:gap-8 lg:[--card-w:min(54vw,720px)] [&::-webkit-scrollbar]:hidden ${
             isDragging
               ? "cursor-grabbing snap-none"
               : "cursor-grab snap-x snap-mandatory"
           }`}
         >
-          {PROJECTS.map((project, index) => {
-            const isActive = index === activeIndex;
+          {CAROUSEL_SLIDES.map((slide) => {
+            const { project, slotIndex, realIndex, copyIndex, isClone } = slide;
+            // Se compara por proyecto real para evitar parpadeos al reubicar copias
+            const isActive = realIndex === activeIndex;
 
             return (
               <div
-                key={project.id}
+                key={`${copyIndex}-${project.id}`}
                 ref={(el) => {
-                  slideRefs.current[index] = el;
+                  slideRefs.current[slotIndex] = el;
                 }}
+                aria-hidden={isClone || undefined}
                 className="w-[var(--card-w)] shrink-0 snap-center"
               >
                 <article
-                  aria-current={isActive ? "true" : undefined}
+                  aria-current={!isClone && isActive ? "true" : undefined}
                   className={`group relative overflow-hidden rounded-sm border bg-jmnc-steel transition-[transform,opacity,border-color] duration-300 ease-out motion-reduce:transition-none ${
                     isActive
                       ? "scale-100 border-zinc-600/80 opacity-100 shadow-2xl"
@@ -363,9 +665,13 @@ export function PortfolioSection() {
                 >
                   {/* Imagen principal (16:10 igual que el catálogo de servicios) */}
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-jmnc-steel">
-                    <ProjectMedia project={project} />
+                    <ProjectMedia
+                      project={project}
+                      hasError={failedIds.has(project.id)}
+                      isClone={isClone}
+                      onError={handleImageError}
+                    />
 
-                    {/* Degradado inferior sutil para mantener contraste */}
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
 
                     <span className="absolute left-3 top-3 rounded-sm bg-jmnc-dark/90 px-2 py-1 font-mono text-xs font-semibold text-white">
@@ -392,8 +698,13 @@ export function PortfolioSection() {
                   {!isActive ? (
                     <button
                       type="button"
-                      onClick={() => handleSideCardClick(index)}
-                      aria-label={`Ver proyecto ${project.number}: ${project.title}`}
+                      tabIndex={isClone ? -1 : 0}
+                      onClick={() => handleSideCardClick(slotIndex)}
+                      aria-label={
+                        isClone
+                          ? undefined
+                          : `Ver proyecto ${project.number}: ${project.title}`
+                      }
                       className="absolute inset-0 z-10 cursor-pointer"
                     />
                   ) : null}
@@ -414,7 +725,7 @@ export function PortfolioSection() {
               <button
                 key={project.id}
                 type="button"
-                onClick={() => scrollToIndex(index, "smooth")}
+                onClick={() => handleDotClick(index)}
                 aria-label={`Ir al proyecto ${project.number}`}
                 aria-current={isActive ? "true" : undefined}
                 className={`h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none ${
