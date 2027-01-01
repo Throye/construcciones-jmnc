@@ -1,6 +1,7 @@
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
 import { QuoteCatalogSection } from "@/components/QuoteCatalogSection";
+import { PortfolioSection } from "@/components/PortfolioSection";
 
 export default function Home() {
   return (
@@ -8,6 +9,7 @@ export default function Home() {
       <Navbar />
       <Hero />
       <QuoteCatalogSection />
+      <PortfolioSection />
     </main>
   );
 }
